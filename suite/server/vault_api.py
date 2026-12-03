@@ -188,10 +188,11 @@ def password(body: PasswordBody):
 
 @router.get("/score")
 def score():
-    from ..vaultguard_core.score import security_score
+    from ..vaultguard_core.score import security_score, security_score_structured
 
     value, level, reasons = security_score()
-    return {"score": value, "level": level, "reasons": reasons}
+    _, _, parts = security_score_structured()
+    return {"score": value, "level": level, "reasons": reasons, "parts": parts}
 
 
 @router.get("/anomalies")

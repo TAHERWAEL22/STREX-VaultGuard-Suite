@@ -53,10 +53,10 @@ def dashboard():
                     fail_count += 1
 
     try:
-        from ..vaultguard_core.score import security_score
-        score, level, reasons = security_score()
+        from ..vaultguard_core.score import security_score_structured
+        score, level, parts = security_score_structured()
     except Exception:
-        score, level, reasons = 0, "No data", []
+        score, level, parts = 0, "No data", []
 
     # STREX counters
     runs = _strex_runs()
@@ -74,7 +74,8 @@ def dashboard():
         feed.append({
             "kind": "vault",
             "time": e.get("timestamp", ""),
-            "text": f"{e.get('operation')} -> {e.get('file')}",
+            "op": e.get("operation", ""),
+            "file": e.get("file", ""),
             "ok": str(e.get("success", "")).lower() == "true",
         })
     for r in runs[:10]:
@@ -85,7 +86,8 @@ def dashboard():
         feed.append({
             "kind": "strex",
             "time": str(rec.get("start_time", "")),
-            "text": f"scan {r['run_name']} -> {target}",
+            "run": r["run_name"],
+            "target": target,
             "ok": rec.get("status") == "completed",
         })
     feed.sort(key=lambda x: x["time"], reverse=True)
@@ -93,7 +95,7 @@ def dashboard():
     return {
         "score": score,
         "level": level,
-        "reasons": reasons,
+        "parts": parts,
         "vault": {
             "operations": dict(op_counts),
             "failed_operations": fail_count,

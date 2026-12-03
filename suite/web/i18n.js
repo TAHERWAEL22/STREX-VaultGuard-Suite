@@ -15,7 +15,7 @@ const I18N = {
     skip: "Skip to main content",
 
     dash_score: "Security Score",
-    dash_ops: "Vault Operations",
+    dash_ops: "Total Vault Operations",
     dash_failed: "Failed Operations",
     dash_scans: "STREX Scans",
     dash_findings: "Vulnerabilities Found",
@@ -32,6 +32,18 @@ const I18N = {
 
     critical: "Critical", high: "High", medium: "Medium", low: "Low", info: "Info",
     level_excellent: "Excellent", level_medium: "Medium", level_weak: "Weak", level_nodata: "No data",
+
+    r_success_rate: "Success rate {pct}: {pts}/{max}",
+    r_encryption_used: "Encryption used: 30/30",
+    r_encryption_none: "Encryption not used yet: 0/30",
+    r_signing_used: "Signing used: 20/20",
+    r_signing_none: "Signing not used yet: 0/20",
+    r_anomalies: "Suspicious windows: {n} (-{p})",
+    r_no_data: "No activity yet. Encrypt and sign a file first.",
+    r_no_activity: "No activity yet.",
+
+    op_encrypt: "encrypt", op_decrypt: "decrypt", op_sign: "sign", op_verify: "verify",
+    op_generate_keys: "key generation", op_sensitive_scan: "sensitive scan", op_scan: "scan",
 
     crypto_title: "File Encryption",
     crypto_sub: "AES-256-GCM with a key derived from your password (PBKDF2, 600k iterations).",
@@ -172,7 +184,7 @@ const I18N = {
     skip: "تخطَّ إلى المحتوى الرئيسي",
 
     dash_score: "درجة الأمان",
-    dash_ops: "عمليات التشفير",
+    dash_ops: "إجمالي عمليات الحماية",
     dash_failed: "عمليات فاشلة",
     dash_scans: "فحوصات STREX",
     dash_findings: "ثغرات مكتشفة",
@@ -189,6 +201,18 @@ const I18N = {
 
     critical: "حرجة", high: "عالية", medium: "متوسطة", low: "منخفضة", info: "معلومة",
     level_excellent: "ممتاز", level_medium: "متوسط", level_weak: "ضعيف", level_nodata: "لا توجد بيانات",
+
+    r_success_rate: "نسبة العمليات الناجحة {pct}: {pts}/{max}",
+    r_encryption_used: "التشفير مستخدَم: 30/30",
+    r_encryption_none: "التشفير غير مستخدَم بعد: 0/30",
+    r_signing_used: "التوقيع مستخدَم: 20/20",
+    r_signing_none: "التوقيع غير مستخدَم بعد: 0/20",
+    r_anomalies: "فترات مشبوهة: {n} (-{p})",
+    r_no_data: "لا يوجد نشاط بعد. شفّر ملفًا ووقّعه أولًا.",
+    r_no_activity: "لا يوجد نشاط بعد.",
+
+    op_encrypt: "تشفير", op_decrypt: "فك تشفير", op_sign: "توقيع", op_verify: "تحقق",
+    op_generate_keys: "إنشاء مفاتيح", op_sensitive_scan: "فحص بيانات حساسة", op_scan: "فحص",
 
     crypto_title: "تشفير الملفات",
     crypto_sub: "تشفير AES-256-GCM بمفتاح مشتق من كلمة السر (PBKDF2 بعدد 600 ألف تكرار).",
@@ -217,14 +241,14 @@ const I18N = {
     sig_invalid: "التوقيع غير صحيح. الملف تغيّر أو المفتاح لا يطابق.",
 
     ciphers_title: "الشيفرات الكلاسيكية",
-    ciphers_sub: "شيفرتا قيصر وفيجنير، مع كسر تلقائي للشيفرة (تحليل التكرار وIC وكاسيسكي).",
+    ciphers_sub: "شيفرتا قيصر وفيجنير، مع كسر تلقائي للشيفرة (تحليل التكرار ودليل الصدفة وفحص كاسيسكي).",
     cipher: "الشيفرة",
     caesar: "قيصر",
     vigenere: "فيجنير",
     action: "العملية",
     act_encrypt: "تشفير",
     act_decrypt: "فك تشفير",
-    act_break: "اكسرها (بدون مفتاح)",
+    act_break: "اكسر الشيفرة (بدون مفتاح)",
     shift: "الإزاحة",
     key: "المفتاح",
     text: "النص",
@@ -241,7 +265,7 @@ const I18N = {
     pw_levels: ["ضعيفة جدًا", "ضعيفة", "مقبولة", "قوية", "قوية جدًا"],
 
     sens_title: "فحص البيانات الحساسة",
-    sens_sub: "يكتشف الإيميلات وكروت الائتمان (بفحص Luhn) والرقم القومي المصري وأرقام الهواتف والأسرار المسربة قبل تشفير أو مشاركة أي ملف.",
+    sens_sub: "يكتشف عناوين البريد الإلكتروني وبطاقات الائتمان (بفحص Luhn) والرقم القومي المصري وأرقام الهواتف والأسرار المسربة قبل تشفير أي ملف أو مشاركته.",
     sens_text: "الصق النص",
     sens_or_file: "أو افحص ملفًا",
     sens_run: "فحص",

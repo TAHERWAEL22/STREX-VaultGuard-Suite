@@ -77,6 +77,28 @@ function setDonut(el, numEl, score) {
   numEl.textContent = p;
 }
 
+function fmt(str, vars) {
+  return str.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? vars[k] : "{" + k + "}"));
+}
+
+function reasonText(p) {
+  switch (p.k) {
+    case "success_rate": return fmt(t("r_success_rate"), p);
+    case "encryption": return t(p.used ? "r_encryption_used" : "r_encryption_none");
+    case "signing": return t(p.used ? "r_signing_used" : "r_signing_none");
+    case "anomalies": return fmt(t("r_anomalies"), { n: p.count, p: p.penalty });
+    case "no_data": return t("r_no_data");
+    case "no_activity": return t("r_no_activity");
+    default: return "";
+  }
+}
+
+function feedText(a) {
+  if (a.kind === "strex") return `${t("op_scan")} ${a.run} ← ${a.target}`;
+  const op = (I18N[lang] && I18N[lang]["op_" + a.op]) || I18N.en["op_" + a.op] || a.op;
+  return `${op} ← ${a.file}`;
+}
+
 function levelText(level) {
   const k = "level_" + String(level || "").toLowerCase().replace(/\s+/g, "");
   return (I18N[lang] && I18N[lang][k]) || level;
@@ -93,7 +115,7 @@ async function loadDashboard() {
     $("#stat-findings").textContent = d.strex.findings;
 
     const reasons = $("#score-reasons");
-    reasons.innerHTML = (d.reasons || []).map((r) => `<li>${esc(r)}</li>`).join("");
+    reasons.innerHTML = (d.parts || []).map((p) => `<li>${esc(reasonText(p))}</li>`).join("");
 
     const sev = d.strex.severity || {};
     const total = Object.values(sev).reduce((a, b) => a + b, 0);
@@ -117,7 +139,7 @@ async function loadDashboard() {
       feed.innerHTML = d.activity.map((a) => `
         <li><span class="dot ${a.ok ? "ok" : "bad"}"></span>
         <span class="tag">${a.kind === "strex" ? "STREX" : "VaultGuard"}</span>
-        <span>${esc(a.text)}</span>
+        <span>${esc(feedText(a))}</span>
         <time>${esc((a.time || "").replace("T", " ").slice(0, 19))}</time></li>`).join("");
     }
   } catch (e) {
