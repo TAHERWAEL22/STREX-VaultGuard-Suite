@@ -5,8 +5,9 @@
   --sidebar: #121528;
   --card: #171a2e;
   --card-2: #1c2038;
-  --accent: #7c5cff;
-  --accent-soft: rgba(124, 92, 255, 0.16);
+  --accent: #6d4de0;
+  --accent-soft: rgba(109, 77, 224, 0.16);
+  --accent-text: #9a85ff;
   --green: #2ecc71;
   --red: #ff5c7a;
   --blue: #3da5ff;
@@ -27,7 +28,16 @@ body.high-contrast {
   --muted: #cfcfcf;
   --border: #6b6b6b;
   --accent: #a68cff;
+  --accent-text: #cbb9ff;
 }
+
+/* High-contrast theme: dark text on the light accent backgrounds */
+body.high-contrast .skip-link,
+body.high-contrast .btn.primary,
+body.high-contrast .nav-btn.active,
+body.high-contrast .seg-btn.active,
+body.high-contrast .file-btn,
+body.high-contrast .toggle[aria-checked="true"] { color: #000; }
 
 body.large-text { font-size: 120%; }
 
@@ -115,7 +125,7 @@ body {
   opacity: 0;
   overflow: hidden;
 }
-.file-btn {
+.file-widget .file-btn {
   background: var(--accent);
   color: #fff;
   border-radius: 10px;
@@ -149,7 +159,7 @@ h2 { font-size: 17px; margin: 18px 0 10px; }
 .card-label { color: var(--muted); font-size: 13px; }
 .stat { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
 .stat-num { font-size: 34px; font-weight: 700; }
-.stat-num.accent { color: var(--accent); }
+.stat-num.accent { color: var(--accent-text); }
 
 /* Score donut */
 .score-card { display: flex; align-items: center; gap: 18px; }
@@ -177,7 +187,7 @@ h2 { font-size: 17px; margin: 18px 0 10px; }
 
 /* Forms */
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
-.field span { font-size: 14px; color: var(--muted); }
+.field > span { font-size: 14px; color: var(--muted); }
 input, select, textarea {
   background: var(--card-2);
   border: 1px solid var(--border);
@@ -249,7 +259,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .feed time { color: var(--muted); font-size: 12px; margin-inline-start: auto; white-space: nowrap; }
 .feed .tag {
   font-size: 11px; padding: 2px 8px; border-radius: 999px;
-  background: var(--accent-soft); color: var(--accent); flex-shrink: 0;
+  background: var(--accent-soft); color: var(--accent-text); flex-shrink: 0;
 }
 .empty { color: var(--muted); padding: 8px 4px; }
 
@@ -293,7 +303,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .scan-target { font-weight: 600; }
 .scan-meta { color: var(--muted); font-size: 13px; }
 .pill { font-size: 12px; padding: 3px 12px; border-radius: 999px; background: var(--card-2); }
-.pill.running { background: var(--accent-soft); color: var(--accent); }
+.pill.running { background: var(--accent-soft); color: var(--accent-text); }
 .pill.done { background: rgba(46, 204, 113, 0.15); color: var(--green); }
 .pill.failed { background: rgba(255, 92, 122, 0.15); color: var(--red); }
 
@@ -337,7 +347,7 @@ table.data th { color: var(--muted); font-weight: 600; }
   bottom: 24px;
   inset-inline-start: 50%;
   transform: translateX(50%);
-  background: var(--red);
+  background: #c92448;
   color: #fff;
   padding: 13px 26px;
   border-radius: 10px;
