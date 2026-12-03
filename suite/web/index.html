@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STREX × VaultGuard — Unified Security Suite</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+</head>
+<body>
+<a class="skip-link" href="#main" data-i18n="skip">تخطَّ إلى المحتوى الرئيسي</a>
+
+<div class="layout">
+  <nav class="sidebar" aria-label="Main navigation">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">🛡️</div>
+      <div>
+        <div class="brand-name" data-i18n="app_title">STREX × VaultGuard</div>
+        <div class="brand-sub" data-i18n="app_sub">منظومة الأمان الموحّدة</div>
+      </div>
+    </div>
+    <ul class="nav" id="nav">
+      <li><button class="nav-btn" data-view="dashboard" data-i18n="nav_dashboard" accesskey="1">لوحة التحكم</button></li>
+      <li><button class="nav-btn" data-view="crypto" data-i18n="nav_crypto" accesskey="2">تشفير / فك تشفير</button></li>
+      <li><button class="nav-btn" data-view="sign" data-i18n="nav_sign" accesskey="3">توقيع / تحقق</button></li>
+      <li><button class="nav-btn" data-view="ciphers" data-i18n="nav_ciphers" accesskey="4">الشيفرات الكلاسيكية</button></li>
+      <li><button class="nav-btn" data-view="password" data-i18n="nav_password" accesskey="5">معمل كلمات السر</button></li>
+      <li><button class="nav-btn" data-view="sensitive" data-i18n="nav_sensitive" accesskey="6">فحص البيانات الحساسة</button></li>
+      <li><button class="nav-btn" data-view="ai" data-i18n="nav_ai" accesskey="7">مركز الأمان الذكي</button></li>
+      <li><button class="nav-btn" data-view="strex" data-i18n="nav_strex" accesskey="8">فحوصات STREX</button></li>
+      <li><button class="nav-btn" data-view="settings" data-i18n="nav_settings" accesskey="9">الإعدادات</button></li>
+    </ul>
+    <div class="sidebar-foot">
+      <button id="lang-toggle" class="chip" aria-label="Switch language">EN</button>
+    </div>
+  </nav>
+
+  <main id="main" class="main" tabindex="-1">
+
+    <!-- Dashboard -->
+    <section class="view" id="view-dashboard" aria-labelledby="h-dashboard">
+      <h1 id="h-dashboard" data-i18n="nav_dashboard">لوحة التحكم</h1>
+
+      <div class="cards">
+        <div class="card score-card">
+          <div class="donut" id="score-donut" role="img" aria-label="Security score">
+            <span id="score-num">–</span>
+          </div>
+          <div>
+            <div class="card-label" data-i18n="dash_score">درجة الأمان</div>
+            <div class="score-level" id="score-level"></div>
+          </div>
+        </div>
+        <div class="card stat"><div class="stat-num" id="stat-ops">0</div><div class="card-label" data-i18n="dash_ops">عمليات التشفير</div></div>
+        <div class="card stat"><div class="stat-num" id="stat-failed">0</div><div class="card-label" data-i18n="dash_failed">عمليات فاشلة</div></div>
+        <div class="card stat"><div class="stat-num" id="stat-scans">0</div><div class="card-label" data-i18n="dash_scans">فحوصات STREX</div></div>
+        <div class="card stat"><div class="stat-num accent" id="stat-findings">0</div><div class="card-label" data-i18n="dash_findings">ثغرات مكتشفة</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2 data-i18n="dash_quick">إجراءات سريعة</h2>
+          <div class="quick-actions">
+            <button class="btn" data-goto="crypto" data-i18n="qa_encrypt">شفّر ملفًا</button>
+            <button class="btn" data-goto="strex" data-i18n="qa_scan">ابدأ فحص STREX</button>
+            <button class="btn" data-goto="password" data-i18n="qa_password">اختبر كلمة سر</button>
+            <button class="btn" data-goto="sensitive" data-i18n="qa_sensitive">افحص بيانات حساسة</button>
+          </div>
+          <h2 data-i18n="dash_score_reasons">كيف تُحسب الدرجة</h2>
+          <ul class="reasons" id="score-reasons"></ul>
+        </div>
+        <div class="card">
+          <h2 data-i18n="dash_severity">الثغرات حسب الخطورة</h2>
+          <div id="severity-bars" class="sev-bars"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="dash_activity">النشاط الأخير</h2>
+        <ul class="feed" id="activity-feed"></ul>
+      </div>
+    </section>
+
+    <!-- Encrypt / Decrypt -->
+    <section class="view" id="view-crypto" aria-labelledby="h-crypto" hidden>
+      <h1 id="h-crypto" data-i18n="nav_crypto">تشفير / فك تشفير</h1>
+      <p class="sub" data-i18n="crypto_sub"></p>
+      <div class="card">
+        <div class="seg" role="tablist" id="crypto-mode">
+          <button class="seg-btn active" data-mode="encrypt" role="tab" aria-selected="true" data-i18n="mode_encrypt">تشفير</button>
+          <button class="seg-btn" data-mode="decrypt" role="tab" aria-selected="false" data-i18n="mode_decrypt">فك التشفير</button>
+        </div>
+        <form id="crypto-form">
+          <label class="field">
+            <span data-i18n="choose_file">اختر ملفًا</span>
+            <input type="file" id="crypto-file" required>
+          </label>
+          <label class="field">
+            <span data-i18n="password_label">كلمة السر</span>
+            <input type="password" id="crypto-password" required autocomplete="off">
+          </label>
+          <button class="btn primary" type="submit" data-i18n="run">تنفيذ</button>
+        </form>
+        <div class="result" id="crypto-result" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- Sign / Verify -->
+    <section class="view" id="view-sign" aria-labelledby="h-sign" hidden>
+      <h1 id="h-sign" data-i18n="nav_sign">توقيع / تحقق</h1>
+      <p class="sub" data-i18n="sign_sub"></p>
+      <div class="grid-2">
+        <div class="card">
+          <h2 data-i18n="gen_keys">إنشاء زوج مفاتيح</h2>
+          <form id="keys-form">
+            <label class="field"><span data-i18n="key_name">اسم المفتاح</span>
+              <input type="text" id="key-name" required pattern="[A-Za-z0-9_-]+"></label>
+            <label class="field"><span data-i18n="passphrase">كلمة مرور المفتاح</span>
+              <input type="password" id="key-pass" required autocomplete="off"></label>
+            <button class="btn primary" type="submit" data-i18n="generate">إنشاء</button>
+          </form>
+          <h2 data-i18n="existing_keys">مفاتيحك</h2>
+          <ul class="keys" id="keys-list"></ul>
+        </div>
+        <div class="card">
+          <h2 data-i18n="sign_file">توقيع ملف</h2>
+          <form id="sign-form">
+            <label class="field"><span data-i18n="choose_file">اختر ملفًا</span>
+              <input type="file" id="sign-file" required></label>
+            <label class="field"><span data-i18n="key_name">اسم المفتاح</span>
+              <select id="sign-key" required></select></label>
+            <label class="field"><span data-i18n="passphrase">كلمة مرور المفتاح</span>
+              <input type="password" id="sign-pass" required autocomplete="off"></label>
+            <button class="btn primary" type="submit" data-i18n="sign_run">وقّع</button>
+          </form>
+          <div class="result" id="sign-result" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="verify_file">التحقق من ملف</h2>
+        <form id="verify-form">
+          <label class="field"><span data-i18n="choose_file">اختر ملفًا</span>
+            <input type="file" id="verify-file" required></label>
+          <label class="field"><span data-i18n="signature_file">ملف التوقيع (.sig)</span>
+            <input type="file" id="verify-sig" required></label>
+          <label class="field"><span data-i18n="key_name">اسم المفتاح</span>
+            <select id="verify-key" required></select></label>
+          <button class="btn primary" type="submit" data-i18n="verify_run">تحقق</button>
+        </form>
+        <div class="result" id="verify-result" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- Classical ciphers -->
+    <section class="view" id="view-ciphers" aria-labelledby="h-ciphers" hidden>
+      <h1 id="h-ciphers" data-i18n="nav_ciphers">الشيفرات الكلاسيكية</h1>
+      <p class="sub" data-i18n="ciphers_sub"></p>
+      <div class="card">
+        <form id="cipher-form">
+          <div class="row">
+            <label class="field"><span data-i18n="cipher">الشيفرة</span>
+              <select id="cipher-kind">
+                <option value="caesar" data-i18n="caesar">قيصر</option>
+                <option value="vigenere" data-i18n="vigenere">فيجنير</option>
+              </select></label>
+            <label class="field"><span data-i18n="action">العملية</span>
+              <select id="cipher-action">
+                <option value="encrypt" data-i18n="act_encrypt">تشفير</option>
+                <option value="decrypt" data-i18n="act_decrypt">فك تشفير</option>
+                <option value="break" data-i18n="act_break">اكسرها (بدون مفتاح)</option>
+              </select></label>
+            <label class="field" id="shift-field"><span data-i18n="shift">الإزاحة</span>
+              <input type="number" id="cipher-shift" value="3" min="1" max="25"></label>
+            <label class="field" id="key-field" hidden><span data-i18n="key">المفتاح</span>
+              <input type="text" id="cipher-key"></label>
+          </div>
+          <label class="field"><span data-i18n="text">النص</span>
+            <textarea id="cipher-text" rows="4" required dir="auto"></textarea></label>
+          <button class="btn primary" type="submit" data-i18n="run">تنفيذ</button>
+        </form>
+        <div class="result" id="cipher-result" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- Password lab -->
+    <section class="view" id="view-password" aria-labelledby="h-password" hidden>
+      <h1 id="h-password" data-i18n="nav_password">معمل كلمات السر</h1>
+      <p class="sub" data-i18n="pw_sub"></p>
+      <div class="card">
+        <form id="pw-form">
+          <label class="field"><span data-i18n="pw_test">اختبر كلمة السر</span>
+            <input type="text" id="pw-input" required autocomplete="off"></label>
+          <button class="btn primary" type="submit" data-i18n="run">تنفيذ</button>
+        </form>
+        <div class="result" id="pw-result" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- Sensitive scan -->
+    <section class="view" id="view-sensitive" aria-labelledby="h-sensitive" hidden>
+      <h1 id="h-sensitive" data-i18n="nav_sensitive">فحص البيانات الحساسة</h1>
+      <p class="sub" data-i18n="sens_sub"></p>
+      <div class="grid-2">
+        <div class="card">
+          <form id="sens-text-form">
+            <label class="field"><span data-i18n="sens_text">الصق النص</span>
+              <textarea id="sens-text" rows="6" dir="auto"></textarea></label>
+            <button class="btn primary" type="submit" data-i18n="sens_run">فحص</button>
+          </form>
+        </div>
+        <div class="card">
+          <form id="sens-file-form">
+            <label class="field"><span data-i18n="sens_or_file">أو افحص ملفًا</span>
+              <input type="file" id="sens-file"></label>
+            <button class="btn primary" type="submit" data-i18n="sens_run">فحص</button>
+          </form>
+        </div>
+      </div>
+      <div class="result" id="sens-result" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- AI security center -->
+    <section class="view" id="view-ai" aria-labelledby="h-ai" hidden>
+      <h1 id="h-ai" data-i18n="nav_ai">مركز الأمان الذكي</h1>
+      <p class="sub" data-i18n="ai_sub"></p>
+      <div class="cards">
+        <div class="card score-card">
+          <div class="donut" id="ai-donut" role="img" aria-label="Security score"><span id="ai-score-num">–</span></div>
+          <div>
+            <div class="card-label" data-i18n="ai_score">درجة الأمان الحالية</div>
+            <div class="score-level" id="ai-score-level"></div>
+          </div>
+        </div>
+        <div class="card actions-card">
+          <button class="btn primary" id="ai-refresh" data-i18n="ai_refresh">إعادة التحليل</button>
+          <button class="btn" id="ai-simulate" data-i18n="ai_simulate">توليد بيانات تجريبية</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="ai_anomalies">فترات مشبوهة</h2>
+        <div id="ai-anomalies"></div>
+      </div>
+    </section>
+
+    <!-- STREX -->
+    <section class="view" id="view-strex" aria-labelledby="h-strex" hidden>
+      <h1 id="h-strex" data-i18n="nav_strex">فحوصات STREX</h1>
+      <p class="sub" data-i18n="strex_sub"></p>
+
+      <div class="card" id="strex-status-card">
+        <h2 data-i18n="strex_status">حالة البيئة</h2>
+        <ul class="status-list" id="strex-status"></ul>
+        <p class="hint" data-i18n="strex_hint_docker"></p>
+      </div>
+
+      <div class="card" id="strex-new-card">
+        <h2 data-i18n="new_scan">فحص جديد</h2>
+        <form id="scan-form">
+          <label class="field"><span data-i18n="target">الهدف</span>
+            <input type="text" id="scan-target" required placeholder="https://example.com" dir="ltr"></label>
+          <label class="field"><span data-i18n="instruction">تعليمات مخصصة (اختياري)</span>
+            <textarea id="scan-instruction" rows="2" dir="auto"></textarea></label>
+          <label class="field"><span data-i18n="scan_mode">نمط الفحص</span>
+            <select id="scan-mode">
+              <option value="quick" data-i18n="mode_quick">سريع</option>
+              <option value="standard" selected data-i18n="mode_standard">قياسي</option>
+              <option value="deep" data-i18n="mode_deep">عميق</option>
+            </select></label>
+          <button class="btn primary" type="submit" data-i18n="start_scan">ابدأ الفحص</button>
+        </form>
+        <div class="result" id="scan-result" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="active_scans">الفحوصات الجارية</h2>
+        <div id="active-scans"></div>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="history">سجل الفحوصات</h2>
+        <div id="scan-history"></div>
+      </div>
+
+      <div class="card" id="run-detail-card" hidden>
+        <button class="btn" id="run-back" data-i18n="back">عودة إلى الفحوصات</button>
+        <div id="run-detail"></div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section class="view" id="view-settings" aria-labelledby="h-settings" hidden>
+      <h1 id="h-settings" data-i18n="nav_settings">الإعدادات</h1>
+      <div class="card">
+        <div class="setting-row">
+          <span data-i18n="set_lang">اللغة</span>
+          <button class="btn" id="lang-toggle-2">English / العربية</button>
+        </div>
+        <div class="setting-row">
+          <span data-i18n="set_contrast">تباين عالٍ</span>
+          <button class="btn toggle" id="contrast-toggle" role="switch" aria-checked="false"></button>
+        </div>
+        <div class="setting-row">
+          <span data-i18n="set_font">نص كبير</span>
+          <button class="btn toggle" id="font-toggle" role="switch" aria-checked="false"></button>
+        </div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="set_about">عن المشروع</h2>
+        <p data-i18n="set_about_text"></p>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div id="toast" class="toast" role="alert" aria-live="assertive" hidden></div>
+
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

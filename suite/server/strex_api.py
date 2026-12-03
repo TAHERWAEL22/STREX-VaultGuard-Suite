@@ -1,0 +1,229 @@
+"""STREX API: launch and monitor STREX penetration-test scans.
+
+Scans run as local subprocesses of the `strex` CLI in non-interactive mode,
+with the working directory set to the suite's data/strex_work folder so every
+run lands in data/strex_work/strex_runs/<run_name>/ (run.json +
+vulnerabilities.json + report files), which this API reads back.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import signal
+import subprocess
+import time
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from ..paths import STREX_WORK_DIR, ensure_dirs
+
+router = APIRouter(prefix="/api/strex", tags=["strex"])
+
+RUNS_DIR_NAME = "strex_runs"
+
+# scan_id -> {proc, started, target, mode, instruction, log_path}
+_ACTIVE: dict[str, dict] = {}
+
+
+def _strex_exe() -> str | None:
+    return shutil.which("strex") or shutil.which("strex.exe")
+
+
+def _runs_dir() -> Path:
+    return STREX_WORK_DIR / RUNS_DIR_NAME
+
+
+def _load_json(path: Path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return default
+
+
+@router.get("/status")
+def status():
+    exe = _strex_exe()
+    version = None
+    if exe:
+        try:
+            out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=20)
+            version = (out.stdout or out.stderr).strip() or None
+        except Exception:
+            version = None
+    docker = shutil.which("docker") is not None
+    model = os.environ.get("STREX_LLM")
+    api_key_set = bool(os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY"))
+    config_file = Path.home() / ".strex" / "cli-config.json"
+    return {
+        "installed": exe is not None,
+        "path": exe,
+        "version": version,
+        "docker_available": docker,
+        "model": model,
+        "api_key_set": api_key_set,
+        "config_file": str(config_file) if config_file.is_file() else None,
+        "ready": bool(exe and docker and (model or config_file.is_file())),
+    }
+
+
+class ScanBody(BaseModel):
+    target: str
+    instruction: str | None = None
+    scan_mode: str = "standard"   # quick | standard | deep
+
+
+@router.post("/scan")
+def start_scan(body: ScanBody):
+    exe = _strex_exe()
+    if not exe:
+        raise HTTPException(400, "STREX is not installed on this machine. "
+                                 "Install it first (see README, 'STREX setup').")
+    target = body.target.strip()
+    if not target:
+        raise HTTPException(400, "Target is required.")
+    if body.scan_mode not in ("quick", "standard", "deep"):
+        raise HTTPException(400, "Scan mode must be quick, standard or deep.")
+
+    ensure_dirs()
+    scan_id = uuid.uuid4().hex[:10]
+    log_path = STREX_WORK_DIR / f"suite_launch_{scan_id}.log"
+    cmd = [exe, "-t", target, "-n", "--scan-mode", body.scan_mode]
+    if body.instruction and body.instruction.strip():
+        cmd += ["--instruction", body.instruction.strip()]
+
+    log_file = open(log_path, "w", encoding="utf-8", errors="replace")
+    log_file.write("$ " + " ".join(cmd[:-2] + ["--instruction", "***"]) + "\n\n"
+                   if body.instruction else "$ " + " ".join(cmd) + "\n\n")
+    log_file.flush()
+    try:
+        proc = subprocess.Popen(
+            cmd, cwd=str(STREX_WORK_DIR),
+            stdout=log_file, stderr=subprocess.STDOUT,
+            text=True,
+        )
+    except Exception as exc:
+        log_file.close()
+        raise HTTPException(500, f"Could not start STREX: {exc}")
+
+    _ACTIVE[scan_id] = {
+        "proc": proc, "log_file": log_file, "started": time.time(),
+        "target": target, "mode": body.scan_mode,
+        "instruction": bool(body.instruction), "log_path": str(log_path),
+    }
+    return {"ok": True, "scan_id": scan_id}
+
+
+@router.post("/scan/{scan_id}/stop")
+def stop_scan(scan_id: str):
+    entry = _ACTIVE.get(scan_id)
+    if not entry:
+        raise HTTPException(404, "No active scan with this id.")
+    proc: subprocess.Popen = entry["proc"]
+    if proc.poll() is None:
+        proc.terminate()
+    return {"ok": True}
+
+
+def _active_rows():
+    rows = []
+    done = []
+    for scan_id, e in _ACTIVE.items():
+        code = e["proc"].poll()
+        rows.append({
+            "scan_id": scan_id,
+            "target": e["target"],
+            "mode": e["mode"],
+            "started": e["started"],
+            "running": code is None,
+            "exit_code": code,
+            "log": _tail(e["log_path"], 4000),
+        })
+        if code is not None:
+            done.append(scan_id)
+    for scan_id in done:
+        e = _ACTIVE.pop(scan_id)
+        try:
+            e["log_file"].close()
+        except Exception:
+            pass
+    rows.sort(key=lambda r: r["started"], reverse=True)
+    return rows
+
+
+def _tail(path, n=4000):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            data = f.read()
+        return data[-n:]
+    except OSError:
+        return ""
+
+
+def _run_summaries():
+    base = _runs_dir()
+    if not base.is_dir():
+        return []
+    rows = []
+    for child in base.iterdir():
+        record = _load_json(child / "run.json", {})
+        if not record:
+            continue
+        vulns = _load_json(child / "vulnerabilities.json", [])
+        sev = {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0}
+        if isinstance(vulns, list):
+            for v in vulns:
+                if isinstance(v, dict):
+                    s = str(v.get("severity", "info")).lower()
+                    sev[s] = sev.get(s, 0) + 1
+        report_md = child / "penetration_test_report.md"
+        rows.append({
+            "run_name": child.name,
+            "status": record.get("status", "unknown"),
+            "started_at": record.get("start_time", ""),
+            "ended_at": record.get("end_time", ""),
+            "target": _target_of(record),
+            "findings": len(vulns) if isinstance(vulns, list) else 0,
+            "severity": sev,
+            "has_report": report_md.is_file(),
+            "mtime": (child / "run.json").stat().st_mtime,
+        })
+    rows.sort(key=lambda r: r["mtime"], reverse=True)
+    return rows
+
+
+def _target_of(record):
+    targets = record.get("targets_info") or []
+    originals = [t.get("original") for t in targets if isinstance(t, dict) and t.get("original")]
+    if originals:
+        return originals[0] if len(originals) == 1 else f"{originals[0]} +{len(originals)-1}"
+    instr = str(record.get("user_instruction") or record.get("instruction") or "").strip()
+    return instr.splitlines()[0] if instr else ""
+
+
+@router.get("/scans")
+def scans():
+    return {"active": _active_rows(), "runs": _run_summaries()}
+
+
+@router.get("/runs/{run_name}")
+def run_detail(run_name: str):
+    if "/" in run_name or ".." in run_name:
+        raise HTTPException(400, "Bad run name.")
+    run_dir = _runs_dir() / run_name
+    if not run_dir.is_dir():
+        raise HTTPException(404, "Run not found.")
+    record = _load_json(run_dir / "run.json", {})
+    vulns = _load_json(run_dir / "vulnerabilities.json", [])
+    report_md = run_dir / "penetration_test_report.md"
+    report = report_md.read_text(encoding="utf-8", errors="replace") if report_md.is_file() else None
+    return {
+        "run_name": run_name,
+        "record": record,
+        "vulnerabilities": vulns if isinstance(vulns, list) else [],
+        "report_markdown": report,
+    }
