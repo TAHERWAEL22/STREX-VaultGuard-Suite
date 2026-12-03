@@ -33,6 +33,8 @@ body.large-text { font-size: 120%; }
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   background: var(--bg);
