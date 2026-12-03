@@ -10,6 +10,16 @@ function t(key) {
   return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
 }
 
+function refreshFileNames() {
+  $$(".file-widget input[type=file]").forEach((input) => {
+    const nameEl = document.getElementById(input.id + "-name");
+    if (!nameEl) return;
+    const has = input.files && input.files.length > 0;
+    nameEl.textContent = has ? input.files[0].name : t("file_none");
+    nameEl.classList.toggle("muted", !has);
+  });
+}
+
 function applyLang() {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
@@ -19,6 +29,7 @@ function applyLang() {
   });
   $("#lang-toggle").textContent = lang === "ar" ? "EN" : "ع";
   localStorage.setItem("sv_lang", lang);
+  refreshFileNames();
 }
 
 function toggleLang() {
@@ -499,6 +510,9 @@ $("#font-toggle").addEventListener("click", () => {
 /* ---------- wiring ---------- */
 $("#lang-toggle").addEventListener("click", toggleLang);
 $("#lang-toggle-2").addEventListener("click", toggleLang);
+$$(".file-widget input[type=file]").forEach((input) => {
+  input.addEventListener("change", refreshFileNames);
+});
 
 $$(".nav-btn").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
 $$("[data-goto]").forEach((b) => b.addEventListener("click", () => show(b.dataset.goto)));

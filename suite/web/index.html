@@ -91,10 +91,14 @@
           <button class="seg-btn" data-mode="decrypt" role="tab" aria-selected="false" data-i18n="mode_decrypt">فك التشفير</button>
         </div>
         <form id="crypto-form">
-          <label class="field">
+          <div class="field">
             <span data-i18n="choose_file">اختر ملفًا</span>
-            <input type="file" id="crypto-file" required>
-          </label>
+            <label class="file-widget">
+              <input type="file" id="crypto-file" required>
+              <span class="file-btn" data-i18n="file_btn">اختر ملف</span>
+              <span class="file-name" id="crypto-file-name"></span>
+            </label>
+          </div>
           <label class="field">
             <span data-i18n="password_label">كلمة السر</span>
             <input type="password" id="crypto-password" required autocomplete="off">
@@ -125,8 +129,12 @@
         <div class="card">
           <h2 data-i18n="sign_file">توقيع ملف</h2>
           <form id="sign-form">
-            <label class="field"><span data-i18n="choose_file">اختر ملفًا</span>
-              <input type="file" id="sign-file" required></label>
+            <div class="field"><span data-i18n="choose_file">اختر ملفًا</span>
+              <label class="file-widget">
+                <input type="file" id="sign-file" required>
+                <span class="file-btn" data-i18n="file_btn">اختر ملف</span>
+                <span class="file-name" id="sign-file-name"></span>
+              </label></div>
             <label class="field"><span data-i18n="key_name">اسم المفتاح</span>
               <select id="sign-key" required></select></label>
             <label class="field"><span data-i18n="passphrase">كلمة مرور المفتاح</span>
@@ -139,10 +147,18 @@
       <div class="card">
         <h2 data-i18n="verify_file">التحقق من ملف</h2>
         <form id="verify-form">
-          <label class="field"><span data-i18n="choose_file">اختر ملفًا</span>
-            <input type="file" id="verify-file" required></label>
-          <label class="field"><span data-i18n="signature_file">ملف التوقيع (.sig)</span>
-            <input type="file" id="verify-sig" required></label>
+          <div class="field"><span data-i18n="choose_file">اختر ملفًا</span>
+            <label class="file-widget">
+              <input type="file" id="verify-file" required>
+              <span class="file-btn" data-i18n="file_btn">اختر ملف</span>
+              <span class="file-name" id="verify-file-name"></span>
+            </label></div>
+          <div class="field"><span data-i18n="signature_file">ملف التوقيع (.sig)</span>
+            <label class="file-widget">
+              <input type="file" id="verify-sig" required>
+              <span class="file-btn" data-i18n="file_btn">اختر ملف</span>
+              <span class="file-name" id="verify-sig-name"></span>
+            </label></div>
           <label class="field"><span data-i18n="key_name">اسم المفتاح</span>
             <select id="verify-key" required></select></label>
           <button class="btn primary" type="submit" data-i18n="verify_run">تحقق</button>
@@ -210,8 +226,12 @@
         </div>
         <div class="card">
           <form id="sens-file-form">
-            <label class="field"><span data-i18n="sens_or_file">أو افحص ملفًا</span>
-              <input type="file" id="sens-file"></label>
+            <div class="field"><span data-i18n="sens_or_file">أو افحص ملفًا</span>
+              <label class="file-widget">
+                <input type="file" id="sens-file">
+                <span class="file-btn" data-i18n="file_btn">اختر ملف</span>
+                <span class="file-name" id="sens-file-name"></span>
+              </label></div>
             <button class="btn primary" type="submit" data-i18n="sens_run">فحص</button>
           </form>
         </div>
