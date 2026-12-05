@@ -20,7 +20,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from ..paths import STREX_WORK_DIR, ensure_dirs
+from ..paths import DATA_DIR, STREX_WORK_DIR, ensure_dirs
 
 router = APIRouter(prefix="/api/strex", tags=["strex"])
 
@@ -32,6 +32,35 @@ _ACTIVE: dict[str, dict] = {}
 
 def _strex_exe() -> str | None:
     return shutil.which("strex") or shutil.which("strex.exe")
+
+
+SETTINGS_FILE = DATA_DIR / "strex_settings.json"  # inside data/, which is gitignored
+
+
+def _read_settings() -> dict:
+    d = _load_json(SETTINGS_FILE, {})
+    return d if isinstance(d, dict) else {}
+
+
+def _write_settings(d: dict) -> None:
+    ensure_dirs()
+    tmp = SETTINGS_FILE.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    os.replace(tmp, SETTINGS_FILE)
+    try:
+        os.chmod(SETTINGS_FILE, 0o600)
+    except OSError:
+        pass
+
+
+def _effective_llm() -> tuple[str | None, str | None]:
+    """Saved settings win over environment variables."""
+    st = _read_settings()
+    model = st.get("model") or os.environ.get("STREX_LLM")
+    key = st.get("api_key") or os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY")
+    return model, key
 
 
 def _runs_dir() -> Path:
@@ -56,8 +85,8 @@ def status():
         except Exception:
             version = None
     docker = shutil.which("docker") is not None
-    model = os.environ.get("STREX_LLM")
-    api_key_set = bool(os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY"))
+    model, key = _effective_llm()
+    api_key_set = bool(key)
     config_file = Path.home() / ".strex" / "cli-config.json"
     return {
         "installed": exe is not None,
@@ -69,6 +98,41 @@ def status():
         "config_file": str(config_file) if config_file.is_file() else None,
         "ready": bool(exe and docker and (model or config_file.is_file())),
     }
+
+
+class SettingsIn(BaseModel):
+    model: str | None = None
+    api_key: str | None = None      # None = leave unchanged
+    clear_key: bool = False
+
+
+@router.get("/settings")
+def get_settings():
+    """Never returns the key itself, only whether one is saved."""
+    st = _read_settings()
+    return {"model": st.get("model") or "", "api_key_saved": bool(st.get("api_key"))}
+
+
+@router.put("/settings")
+def put_settings(body: SettingsIn):
+    st = _read_settings()
+    if body.model is not None:
+        m = body.model.strip()
+        if len(m) > 200 or any(c.isspace() for c in m):
+            raise HTTPException(400, "Invalid model name.")
+        if m:
+            st["model"] = m
+        else:
+            st.pop("model", None)
+    if body.clear_key:
+        st.pop("api_key", None)
+    elif body.api_key is not None and body.api_key.strip():
+        k = body.api_key.strip()
+        if len(k) > 500 or any(c.isspace() for c in k):
+            raise HTTPException(400, "Invalid API key format.")
+        st["api_key"] = k
+    _write_settings(st)
+    return {"ok": True, "model": st.get("model") or "", "api_key_saved": bool(st.get("api_key"))}
 
 
 class ScanBody(BaseModel):
@@ -100,9 +164,15 @@ def start_scan(body: ScanBody):
     log_file.write("$ " + " ".join(cmd[:-2] + ["--instruction", "***"]) + "\n\n"
                    if body.instruction else "$ " + " ".join(cmd) + "\n\n")
     log_file.flush()
+    env = os.environ.copy()
+    model, key = _effective_llm()
+    if model:
+        env["STREX_LLM"] = model
+    if key:
+        env["LLM_API_KEY"] = key
     try:
         proc = subprocess.Popen(
-            cmd, cwd=str(STREX_WORK_DIR),
+            cmd, cwd=str(STREX_WORK_DIR), env=env,
             stdout=log_file, stderr=subprocess.STDOUT,
             text=True,
         )

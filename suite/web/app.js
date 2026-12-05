@@ -77,7 +77,7 @@ function show(view) {
   if (view === "dashboard") loadDashboard();
   if (view === "sign") loadKeys();
   if (view === "ai") loadAI();
-  if (view === "strex") { loadStrexStatus(); loadScans(); }
+  if (view === "strex") { loadStrexStatus(); loadStrexSettings(); loadScans(); }
 }
 
 /* ---------- dashboard ---------- */
@@ -388,6 +388,37 @@ $("#ai-simulate").addEventListener("click", async () => {
 });
 
 /* ---------- STREX ---------- */
+async function loadStrexSettings() {
+  try {
+    const s = await api("/api/strex/settings");
+    $("#strex-model-input").value = s.model || "";
+    $("#strex-key-input").value = "";
+    $("#strex-key-input").placeholder = s.api_key_saved ? t("strex_key_saved_ph") : "";
+    $("#strex-key-clear").disabled = !s.api_key_saved;
+  } catch (e) { toast(e.message); }
+}
+
+async function saveStrexSettings(payload, msgKey) {
+  try {
+    await api("/api/strex/settings", {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    toast(t(msgKey));
+    await loadStrexSettings();
+    loadStrexStatus();
+  } catch (e) { toast(e.message); }
+}
+
+$("#strex-settings-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const payload = { model: $("#strex-model-input").value };
+  const k = $("#strex-key-input").value;
+  if (k.trim()) payload.api_key = k;
+  saveStrexSettings(payload, "strex_settings_saved");
+});
+$("#strex-key-clear").addEventListener("click", () => saveStrexSettings({ clear_key: true }, "strex_key_cleared"));
+
 async function loadStrexStatus() {
   try {
     const s = await api("/api/strex/status");

@@ -273,6 +273,20 @@
         <p class="hint" data-i18n="strex_hint_docker"></p>
       </div>
 
+      <div class="card" id="strex-settings-card">
+        <h2 data-i18n="strex_settings">إعدادات النموذج</h2>
+        <p class="hint" data-i18n="strex_settings_hint"></p>
+        <form id="strex-settings-form" autocomplete="off">
+          <label class="field"><span data-i18n="strex_model_name">اسم النموذج</span>
+            <input type="text" id="strex-model-input" dir="ltr" placeholder="openai/gpt-5" autocomplete="off"></label>
+          <label class="field"><span data-i18n="strex_api_key">مفتاح API</span>
+            <input type="password" id="strex-key-input" dir="ltr" autocomplete="new-password"></label>
+          <button class="btn primary" type="submit" data-i18n="strex_save">حفظ</button>
+          <button class="btn" type="button" id="strex-key-clear" data-i18n="strex_clear_key">مسح المفتاح</button>
+        </form>
+        <div class="result" id="strex-settings-result" role="status" aria-live="polite"></div>
+      </div>
+
       <div class="card" id="strex-new-card">
         <h2 data-i18n="new_scan">فحص جديد</h2>
         <form id="scan-form">
