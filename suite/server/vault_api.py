@@ -209,6 +209,7 @@ def anomalies():
                 "failures": int(r["failures"]),
                 "decrypt_fails": int(r["decrypt_fails"]),
                 "fail_ratio": round(float(r["fail_ratio"]), 2),
+                "feedback": r["feedback"],
             }
             for idx, r in bad.iterrows()
         ]
@@ -217,6 +218,23 @@ def anomalies():
         return {"anomalous_windows": [], "windows_total": 0, "note": "no_activity"}
     except Exception as exc:
         raise HTTPException(500, f"Anomaly detection failed: {exc}")
+
+
+class FeedbackIn(BaseModel):
+    window: str
+    label: str  # false_alarm | attack | clear
+
+
+@router.post("/anomalies/feedback")
+def anomaly_feedback(body: FeedbackIn):
+    """Mark an alert as a false alarm or a real attack; used the next time the model is refitted."""
+    from ..vaultguard_core.anomaly import set_feedback
+
+    try:
+        set_feedback(body.window, body.label)
+    except Exception as exc:
+        raise HTTPException(400, f"Invalid feedback: {exc}")
+    return {"ok": True}
 
 
 @router.get("/log")
@@ -232,6 +250,8 @@ def simulate():
 
     if os.path.exists(LOG_FILE):
         os.remove(LOG_FILE)
+    from ..vaultguard_core.anomaly import reset_model
+    reset_model()
     simulate_logs.simulate_normal()
     simulate_logs.simulate_attack()
     return {"ok": True}

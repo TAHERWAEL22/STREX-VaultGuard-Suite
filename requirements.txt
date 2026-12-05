@@ -6,3 +6,4 @@ zxcvbn>=4.4.28
 scikit-learn>=1.5
 pandas>=2.0
 numpy>=1.26
+joblib>=1.3

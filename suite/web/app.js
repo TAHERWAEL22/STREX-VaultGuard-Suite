@@ -355,12 +355,25 @@ async function loadAI() {
       box.innerHTML = `<table class="data"><thead><tr>
         <th>${esc(t("ai_window"))}</th><th>${esc(t("ai_ops"))}</th>
         <th>${esc(t("ai_failures"))}</th><th>${esc(t("ai_decrypt_fails"))}</th>
-        <th>${esc(t("ai_fail_ratio"))}</th></tr></thead><tbody>` +
+        <th>${esc(t("ai_fail_ratio"))}</th><th>${esc(t("ai_feedback"))}</th></tr></thead><tbody>` +
         r.anomalous_windows.map((w) => `<tr>
           <td dir="ltr">${esc(w.window.replace("T", " ").slice(0, 16))}</td>
           <td>${w.total_ops}</td><td>${w.failures}</td>
-          <td>${w.decrypt_fails}</td><td>${w.fail_ratio}</td></tr>`).join("") +
+          <td>${w.decrypt_fails}</td><td>${w.fail_ratio}</td>
+          <td>${w.feedback === "attack" ? esc(t("ai_confirmed")) :
+            `<button class="btn ghost fb" data-w="${esc(w.window)}" data-l="false_alarm">${esc(t("ai_false_alarm"))}</button>
+             <button class="btn ghost fb" data-w="${esc(w.window)}" data-l="attack">${esc(t("ai_real_attack"))}</button>`}</td></tr>`).join("") +
         "</tbody></table>";
+      box.querySelectorAll("button.fb").forEach((b) => b.addEventListener("click", async () => {
+        try {
+          await api("/api/vault/anomalies/feedback", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ window: b.dataset.w, label: b.dataset.l }),
+          });
+          toast(t("ai_fb_saved"));
+          loadAI();
+        } catch (e) { toast(e.message); }
+      }));
     }
   } catch (e) { toast(e.message); }
 }
