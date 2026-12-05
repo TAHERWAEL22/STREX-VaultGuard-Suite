@@ -29,7 +29,8 @@ def test_saves_and_reuses_model(mods):
     assert os.path.getmtime(anomaly.MODEL_FILE) == mtime  # not re-fitted
     assert list(first["anomaly"]) == list(second["anomaly"])
     bad = second[(second["anomaly"] == -1) & (second["failures"] >= 5)]
-    assert len(bad) == 1 and int(bad["failures"].iloc[0]) == 60
+    # the 60-failure attack may straddle two 5-minute windows, depending on the clock
+    assert len(bad) >= 1 and int(bad["failures"].max()) >= 30
 
 
 def test_retrains_when_enough_new_data(mods):

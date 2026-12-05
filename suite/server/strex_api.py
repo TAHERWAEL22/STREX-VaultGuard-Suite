@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sqlite3
 import signal
 import subprocess
 import time
@@ -278,6 +279,72 @@ def _target_of(record):
 @router.get("/scans")
 def scans():
     return {"active": _active_rows(), "runs": _run_summaries()}
+
+
+def _run_dir_checked(run_name: str) -> Path:
+    if "/" in run_name or "\\" in run_name or ".." in run_name:
+        raise HTTPException(400, "Bad run name.")
+    run_dir = _runs_dir() / run_name
+    if not run_dir.is_dir():
+        raise HTTPException(404, "Run not found.")
+    return run_dir
+
+
+def _item_text(item: dict) -> tuple[str, str]:
+    """(kind, text) for one stored agent message, kept short for the UI."""
+    typ = item.get("type")
+    if typ == "function_call":
+        return "tool", f"{item.get('name', '?')}({str(item.get('arguments', ''))[:600]})"
+    if typ == "function_call_output":
+        return "output", str(item.get("output", ""))[:1200]
+    content = item.get("content")
+    if isinstance(content, list):
+        content = " ".join(str(c.get("text", "")) for c in content if isinstance(c, dict))
+    role = item.get("role") or typ or "event"
+    return str(role), str(content or "")[:1500]
+
+
+@router.get("/runs/{run_name}/agents")
+def run_agents(run_name: str):
+    """Agents of a run (name + status), read from STREX's own state files."""
+    run_dir = _run_dir_checked(run_name)
+    data = _load_json(run_dir / ".state" / "agents.json", {})
+    statuses = data.get("statuses") or {}
+    names = data.get("names") or {}
+    if not isinstance(statuses, dict) or not isinstance(names, dict):
+        return {"agents": []}
+    return {"agents": [{"id": str(a), "name": str(names.get(a, a)), "status": str(st)}
+                       for a, st in statuses.items()]}
+
+
+@router.get("/runs/{run_name}/agents/{agent_id}/messages")
+def run_agent_messages(run_name: str, agent_id: str, after: int = 0):
+    """One agent's live output (its messages and tool calls), read-only."""
+    run_dir = _run_dir_checked(run_name)
+    db = run_dir / ".state" / "agents.db"
+    if not db.is_file():
+        return {"messages": [], "last_id": after}
+    conn = None
+    try:
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, check_same_thread=False, timeout=2)
+        rows = conn.execute(
+            "select id, message_data, created_at from agent_messages "
+            "where session_id = ? and id > ? order by id limit 500", (agent_id, after)).fetchall()
+    except sqlite3.Error:
+        return {"messages": [], "last_id": after}
+    finally:
+        if conn is not None:
+            conn.close()
+    out = []
+    for rid, data, ts in rows:
+        try:
+            item = json.loads(data)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(item, dict):
+            kind, text = _item_text(item)
+            out.append({"id": rid, "ts": str(ts), "kind": kind, "text": text})
+    return {"messages": out, "last_id": rows[-1][0] if rows else after}
 
 
 @router.get("/runs/{run_name}")

@@ -525,12 +525,53 @@ async function loadRunDetail(name) {
     if (d.report_markdown) {
       html += `<h2>${esc(t("report"))}</h2><div class="report-md">${esc(d.report_markdown.slice(0, 6000))}</div>`;
     }
+    html += `<h2>${esc(t("agents_title"))}</h2><div id="agent-tabs" class="agent-tabs"></div>
+      <pre id="agent-log" class="agent-log" dir="ltr"></pre>`;
     $("#run-detail").innerHTML = html;
     card.scrollIntoView({ behavior: "smooth" });
+    startAgentView(name);
   } catch (e) { toast(e.message); }
 }
 
-$("#run-back").addEventListener("click", () => { $("#run-detail-card").hidden = true; });
+$("#run-back").addEventListener("click", () => { $("#run-detail-card").hidden = true; stopAgentView(); });
+
+/* ---------- per-agent live output ---------- */
+let agentTimer = null, agentState = { run: null, agent: null, last: 0 };
+function stopAgentView() { if (agentTimer) { clearInterval(agentTimer); agentTimer = null; } }
+async function startAgentView(run) {
+  stopAgentView();
+  agentState = { run, agent: null, last: 0 };
+  await refreshAgents();
+  agentTimer = setInterval(() => {
+    if ($("#run-detail-card").hidden) return stopAgentView();
+    refreshAgents();
+  }, 4000);
+}
+async function refreshAgents() {
+  const tabs = $("#agent-tabs"), log = $("#agent-log");
+  if (!tabs || !log) return stopAgentView();
+  try {
+    const r = await api(`/api/strex/runs/${encodeURIComponent(agentState.run)}/agents`);
+    if (!r.agents.length) { tabs.innerHTML = `<p class="empty">${esc(t("agents_none"))}</p>`; return; }
+    if (!agentState.agent || !r.agents.some((a) => a.id === agentState.agent)) {
+      agentState.agent = r.agents[0].id; agentState.last = 0; log.textContent = "";
+    }
+    tabs.innerHTML = r.agents.map((a) => `<button class="btn agent-tab${a.id === agentState.agent ? " primary" : ""}"
+      data-agent="${esc(a.id)}" dir="ltr">${esc(a.name)} · ${esc(a.status)}</button>`).join(" ");
+    tabs.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+      agentState.agent = b.dataset.agent; agentState.last = 0; log.textContent = ""; refreshAgents();
+    }));
+    const m = await api(`/api/strex/runs/${encodeURIComponent(agentState.run)}/agents/${encodeURIComponent(agentState.agent)}/messages?after=${agentState.last}`);
+    if (m.messages.length) {
+      const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+      log.textContent += m.messages.map((x) => `[${x.kind}] ${x.text}`).join("\n\n") + "\n\n";
+      agentState.last = m.last_id;
+      if (stick) log.scrollTop = log.scrollHeight;
+    } else if (!agentState.last && !log.textContent) {
+      log.textContent = t("agents_no_output");
+    }
+  } catch (e) { /* keep last view */ }
+}
 
 /* ---------- settings ---------- */
 function applyPrefs() {
