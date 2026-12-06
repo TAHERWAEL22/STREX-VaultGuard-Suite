@@ -44,9 +44,14 @@ works without them.
 ```bat
 git clone <this-repo-url>
 cd STREX-VaultGuard-Suite
-py -m pip install -r requirements.txt
+py -m pip install -r requirements.lock
 py app.py
 ```
+
+`requirements.txt` lists the minimum versions; `requirements.lock` pins the
+exact versions that were tested together (runtime dependencies only). Use the
+lock file for a reproducible install, or `-r requirements.txt` if you would
+rather resolve the latest compatible releases yourself.
 
 or simply double-click **`run.bat`**.
 
@@ -84,8 +89,33 @@ suite/
 data/                  created at runtime: uploads, outputs, keys, logs, strex runs
 ```
 
+## Backups
+
+`data/` holds the only copy of your key pairs, uploads, activity log and scan
+history. Back it up outside the project folder:
+
+```bat
+py scripts\backup_data.py                       :: -> %USERPROFILE%\STREX-VaultGuard-backups
+py scripts\backup_data.py --dest D:\backups     :: choose the folder
+py scripts\backup_data.py --keep 10             :: keep the 10 newest archives
+```
+
+or double-click **`backup_data.bat`**. Each run writes one timestamped
+`strex-vaultguard-data-YYYYMMDD-HHMMSS.zip` (a plain zip of `data/`), written
+to a temporary name first and renamed, so an interrupted run never leaves a
+half-written backup. The script refuses to write inside the project folder.
+
+To restore: close the suite, rename the current `data/` folder, unzip the
+archive next to `app.py` so it recreates `data/`, then start the suite again.
+
 ## Notes
 
 - Educational project. The crypto has not been independently audited; do not
   rely on it to protect highly sensitive data.
 - Only scan targets you own or have written permission to test.
+- **Local-only by design.** The suite has no login and no rate limiting because
+  it listens on `127.0.0.1` for one local user. Do not expose it to a network
+  (no port forwarding, no reverse proxy, no `0.0.0.0`) as it stands.
+- Uploads are capped at 50 MB per file; key names, download names, run names
+  and scan targets are validated before they reach the filesystem or a
+  subprocess; and the server rejects requests that carry a foreign `Origin`.
