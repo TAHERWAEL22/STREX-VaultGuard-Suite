@@ -4,8 +4,10 @@ scan, password strength, security score, anomaly detection and activity log."""
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import uuid
+from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
@@ -17,16 +19,102 @@ from ..vaultguard_core.password_check import check_password
 
 router = APIRouter(prefix="/api/vault", tags=["vaultguard"])
 
+# --------------------------------------------------------------------------
+# Input hardening: every value below reaches the filesystem or a subprocess,
+# so each one is checked before it is used.
+# --------------------------------------------------------------------------
+
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024          # hard cap for one uploaded file
+MAX_FILENAME_LEN = 100
+KEY_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_CONTENT_TYPE_RE = re.compile(
+    r"^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,63}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,63}$"
+)
+_UNSAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._ -]")
+_UPLOAD_CHUNK = 64 * 1024
+
+
+class _UploadTooLarge(Exception):
+    pass
+
+
+def _check_content_type(content_type: str | None) -> None:
+    """Reject a malformed declared type before anything is written.
+
+    Any well-formed type/subtype is accepted: the toolkit exists to encrypt and
+    scan arbitrary user files, and stored uploads keep a random prefix, are
+    never executed and are never served back with their original type.
+    """
+    if not content_type:
+        return                                   # no header: treated as octet-stream
+    main_type = content_type.split(";", 1)[0].strip()
+    if not _CONTENT_TYPE_RE.match(main_type):
+        raise HTTPException(400, "Invalid file content type.")
+
+
+def _clean_filename(name: str | None) -> str:
+    """Reduce a client-supplied file name to a short, safe base name."""
+    original = os.path.basename((name or "").replace("\\", "/"))
+    safe = _UNSAFE_FILENAME_RE.sub("", original).strip(" .")
+    if not safe:
+        return "file"
+    if len(safe) > MAX_FILENAME_LEN:
+        stem, dot, ext = safe.rpartition(".")
+        if dot and 0 < len(ext) <= 10:
+            safe = stem[: MAX_FILENAME_LEN - len(ext) - 1] + "." + ext
+        else:
+            safe = safe[:MAX_FILENAME_LEN]
+    return safe
+
 
 def _save_upload(upload: UploadFile) -> str:
-    """Store an uploaded file under uploads/ with a unique, safe name."""
+    """Store an uploaded file under uploads/ with a unique, safe name.
+
+    The declared content type is checked, the name is cleaned, and the size is
+    capped while streaming: an oversized upload is rejected (413) and the
+    partial file is deleted, so nothing oversized ever stays on disk.
+    """
     ensure_dirs()
-    original = os.path.basename(upload.filename or "file")
-    safe = "".join(c for c in original if c.isalnum() or c in "._- ").strip() or "file"
-    dest = str(UPLOADS_DIR / f"{uuid.uuid4().hex[:8]}_{safe}")
-    with open(dest, "wb") as f:
-        shutil.copyfileobj(upload.file, f)
-    return dest
+    _check_content_type(upload.content_type)
+    declared = getattr(upload, "size", None)
+    if declared is not None and declared > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            413, f"File too large: the limit is {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
+    dest = UPLOADS_DIR / f"{uuid.uuid4().hex[:8]}_{_clean_filename(upload.filename)}"
+    written = 0
+    try:
+        with open(dest, "wb") as f:
+            while True:
+                chunk = upload.file.read(_UPLOAD_CHUNK)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > MAX_UPLOAD_BYTES:
+                    raise _UploadTooLarge
+                f.write(chunk)
+    except _UploadTooLarge:
+        dest.unlink(missing_ok=True)
+        raise HTTPException(
+            413, f"File too large: the limit is {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
+    return str(dest)
+
+
+def _key_path(key_name: str, kind: str) -> str:
+    """Path of <name>_<kind>.pem inside KEYS_DIR, or HTTP 400.
+
+    key_name arrives straight from a form field, so it is allowlisted and the
+    resolved path is then confirmed to sit directly inside KEYS_DIR: a value
+    like "../../x" cannot walk out of the keys folder.
+    """
+    name = (key_name or "").strip()
+    if not KEY_NAME_RE.match(name):
+        raise HTTPException(
+            400, "Invalid key name: use 1-64 letters, digits, '-' or '_'.")
+    base = Path(KEYS_DIR).resolve()
+    path = (base / f"{name}_{kind}.pem").resolve()
+    if path.parent != base:
+        raise HTTPException(400, "Invalid key name.")
+    return str(path)
 
 
 def _output_name(path: str) -> str:
@@ -69,9 +157,10 @@ class KeysBody(BaseModel):
 
 @router.post("/keys")
 def create_keys(body: KeysBody):
-    name = "".join(c for c in body.name if c.isalnum() or c in "_-").strip()
-    if not name:
-        raise HTTPException(400, "Key name must contain letters or digits.")
+    name = (body.name or "").strip()
+    if not KEY_NAME_RE.match(name):
+        raise HTTPException(400, "Key name must be 1-64 letters, digits, '-' or '_'.")
+    _key_path(name, "private")          # confirms the path stays inside KEYS_DIR
     existing = crypto_tools.list_keys()
     if name in existing:
         raise HTTPException(409, f"A key pair named '{name}' already exists.")
@@ -87,7 +176,7 @@ def keys():
 
 @router.post("/sign")
 def sign(file: UploadFile = File(...), key_name: str = Form(...), passphrase: str = Form(...)):
-    priv = str(KEYS_DIR / f"{key_name}_private.pem")
+    priv = _key_path(key_name, "private")
     if not os.path.isfile(priv):
         raise HTTPException(404, f"No private key named '{key_name}'.")
     src = _save_upload(file)
@@ -104,7 +193,7 @@ def sign(file: UploadFile = File(...), key_name: str = Form(...), passphrase: st
 
 @router.post("/verify")
 def verify(file: UploadFile = File(...), signature: UploadFile = File(...), key_name: str = Form(...)):
-    pub = str(KEYS_DIR / f"{key_name}_public.pem")
+    pub = _key_path(key_name, "public")
     if not os.path.isfile(pub):
         raise HTTPException(404, f"No public key named '{key_name}'.")
     src = _save_upload(file)
