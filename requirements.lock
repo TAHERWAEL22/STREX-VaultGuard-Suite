@@ -1,0 +1,41 @@
+# Exact versions the suite is tested with (runtime dependencies only).
+# Generated from requirements.txt with: python -m venv .venv && pip install -r requirements.txt && pip freeze
+# Install with: py -m pip install -r requirements.lock
+# Regenerate after changing requirements.txt, then re-run the tests.
+PyYAML==6.0.4
+annotated-doc==0.0.6
+annotated-types==0.8.0
+anyio==4.16.0
+cffi==2.1.1
+click==8.5.1
+cloudpickle==3.1.3
+cryptography==51.0.1
+exceptiongroup==1.3.2
+fastapi==0.162.5
+h11==0.16.0
+httptools==0.9.0
+idna==3.21
+joblib==1.6.0
+numpy==2.2.6
+opentelemetry-api==1.46.1
+pandas==2.3.3
+pycparser==3.11
+pydantic==2.14.4
+pydantic_core==2.50.5
+python-dateutil==3.0.0
+python-dotenv==1.2.4
+python-multipart==0.0.32
+pytz==2026.6
+scikit-learn==1.7.2
+scipy==1.15.3
+six==1.17.0
+starlette==1.7.0
+threadpoolctl==3.8.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+tzdata==2026.6
+uvicorn==0.54.0
+uvloop==0.23.0
+watchfiles==1.3.0
+websockets==16.1.1
+zxcvbn==4.5.0
