@@ -119,3 +119,9 @@ archive next to `app.py` so it recreates `data/`, then start the suite again.
 - Uploads are capped at 50 MB per file; key names, download names, run names
   and scan targets are validated before they reach the filesystem or a
   subprocess; and the server rejects requests that carry a foreign `Origin`.
+
+## Credits and licenses
+
+- **STREX** is built on [UseStrix/strix](https://github.com/UseStrix/strix), released under the Apache License 2.0. The STREX repository keeps the original license text and copyright notices, and lists what was changed from upstream (rebrand, telemetry and managed-cloud client removed). The upstream project ships no separate NOTICE file.
+- **VaultGuard** is by Amir Elnagaar ([amirelnagaar148-source/VaultGuard](https://github.com/amirelnagaar148-source/VaultGuard)). The engines in `suite/vaultguard_core/` are adapted copies of his code. They only redirect file locations into this suite's data folder. All credit for VaultGuard goes to him.
+- The dashboard, the STREX scan control panel, the VaultGuard integration and the security hardening in this repository were written by Taher Wael.
