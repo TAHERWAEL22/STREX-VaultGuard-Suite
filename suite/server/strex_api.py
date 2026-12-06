@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sqlite3
 import signal
@@ -26,6 +27,49 @@ from ..paths import DATA_DIR, STREX_WORK_DIR, ensure_dirs
 router = APIRouter(prefix="/api/strex", tags=["strex"])
 
 RUNS_DIR_NAME = "strex_runs"
+
+# --------------------------------------------------------------------------
+# Input hardening for scan requests. The target and instruction are handed to
+# the STREX CLI as argv elements, so they are validated here and then passed as
+# single "--option=value" tokens: a value can never be parsed as another flag.
+# --------------------------------------------------------------------------
+
+_TARGET_MAX_LEN = 2048
+_INSTRUCTION_MAX_LEN = 4000
+_URL_TARGET_RE = re.compile(r"^(?:https?|postman)://[^\s]+$", re.IGNORECASE)
+_HOST_TARGET_RE = re.compile(
+    r"^(?:\[[0-9A-Fa-f:.]{2,45}\]|[A-Za-z0-9](?:[A-Za-z0-9._-]{0,252}[A-Za-z0-9])?)"
+    r"(?::\d{1,5})?(?:/[^\s]*)?$"
+)
+_PATH_TARGET_RE = re.compile(r"^(?:\.{1,2}/|/|[A-Za-z]:[\\/]|[A-Za-z0-9._-]+/)[^\s]*$")
+_RUN_NAME_BAD_RE = re.compile(r"[/\\\x00]")
+_AGENT_ID_RE = re.compile(r"^[A-Za-z0-9_.:@-]{1,128}$")
+
+
+def _validate_target(target: str) -> str:
+    """Accept only a plausible URL, host/IP or local path, never a flag."""
+    t = (target or "").strip()
+    if not t:
+        raise HTTPException(400, "Target is required.")
+    if len(t) > _TARGET_MAX_LEN:
+        raise HTTPException(400, "Target is too long.")
+    if t.startswith("-"):
+        raise HTTPException(400, "Invalid target.")
+    if any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in t):
+        raise HTTPException(400, "Target must not contain spaces or control characters.")
+    if not (_URL_TARGET_RE.match(t) or _HOST_TARGET_RE.match(t) or _PATH_TARGET_RE.match(t)):
+        raise HTTPException(
+            400, "Target must be an http/https URL, a domain or IP address, or a local path.")
+    return t
+
+
+def _validate_instruction(text: str) -> str:
+    t = (text or "").strip()
+    if len(t) > _INSTRUCTION_MAX_LEN:
+        raise HTTPException(400, "Instruction is too long (max 4000 characters).")
+    if any((ord(c) < 32 and c not in "\n\t") or ord(c) == 127 for c in t):
+        raise HTTPException(400, "Instruction must not contain control characters.")
+    return t
 
 # scan_id -> {proc, started, target, mode, instruction, log_path}
 _ACTIVE: dict[str, dict] = {}
@@ -144,26 +188,27 @@ class ScanBody(BaseModel):
 
 @router.post("/scan")
 def start_scan(body: ScanBody):
+    target = _validate_target(body.target)
+    if body.scan_mode not in ("quick", "standard", "deep"):
+        raise HTTPException(400, "Scan mode must be quick, standard or deep.")
+    instruction = _validate_instruction(body.instruction or "")
+
     exe = _strex_exe()
     if not exe:
         raise HTTPException(400, "STREX is not installed on this machine. "
                                  "Install it first (see README, 'STREX setup').")
-    target = body.target.strip()
-    if not target:
-        raise HTTPException(400, "Target is required.")
-    if body.scan_mode not in ("quick", "standard", "deep"):
-        raise HTTPException(400, "Scan mode must be quick, standard or deep.")
 
     ensure_dirs()
     scan_id = uuid.uuid4().hex[:10]
     log_path = STREX_WORK_DIR / f"suite_launch_{scan_id}.log"
-    cmd = [exe, "-t", target, "-n", "--scan-mode", body.scan_mode]
-    if body.instruction and body.instruction.strip():
-        cmd += ["--instruction", body.instruction.strip()]
+    cmd = [exe, "-n", f"--scan-mode={body.scan_mode}", f"--target={target}"]
+    display = list(cmd)
+    if instruction:
+        cmd.append(f"--instruction={instruction}")
+        display.append("--instruction=***")
 
     log_file = open(log_path, "w", encoding="utf-8", errors="replace")
-    log_file.write("$ " + " ".join(cmd[:-2] + ["--instruction", "***"]) + "\n\n"
-                   if body.instruction else "$ " + " ".join(cmd) + "\n\n")
+    log_file.write("$ " + " ".join(display) + "\n\n")
     log_file.flush()
     env = os.environ.copy()
     model, key = _effective_llm()
@@ -184,7 +229,7 @@ def start_scan(body: ScanBody):
     _ACTIVE[scan_id] = {
         "proc": proc, "log_file": log_file, "started": time.time(),
         "target": target, "mode": body.scan_mode,
-        "instruction": bool(body.instruction), "log_path": str(log_path),
+        "instruction": bool(instruction), "log_path": str(log_path),
     }
     return {"ok": True, "scan_id": scan_id}
 
@@ -282,10 +327,13 @@ def scans():
 
 
 def _run_dir_checked(run_name: str) -> Path:
-    if "/" in run_name or "\\" in run_name or ".." in run_name:
+    """Resolve a run folder and confirm it sits directly inside strex_runs/."""
+    name = run_name or ""
+    if not name or len(name) > 160 or _RUN_NAME_BAD_RE.search(name) or ".." in name:
         raise HTTPException(400, "Bad run name.")
-    run_dir = _runs_dir() / run_name
-    if not run_dir.is_dir():
+    base = _runs_dir().resolve()
+    run_dir = (base / name).resolve()
+    if run_dir.parent != base or not run_dir.is_dir():
         raise HTTPException(404, "Run not found.")
     return run_dir
 
@@ -320,6 +368,8 @@ def run_agents(run_name: str):
 @router.get("/runs/{run_name}/agents/{agent_id}/messages")
 def run_agent_messages(run_name: str, agent_id: str, after: int = 0):
     """One agent's live output (its messages and tool calls), read-only."""
+    if not _AGENT_ID_RE.match(agent_id or ""):
+        raise HTTPException(400, "Bad agent id.")
     run_dir = _run_dir_checked(run_name)
     db = run_dir / ".state" / "agents.db"
     if not db.is_file():
