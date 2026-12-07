@@ -174,6 +174,7 @@ const I18N = {
 
     set_title: "Settings",
     set_lang: "Language",
+    lang_switch: "Switch language",
     set_contrast: "High contrast",
     set_font: "Large text",
     set_about: "About",
@@ -362,6 +363,7 @@ const I18N = {
 
     set_title: "الإعدادات",
     set_lang: "اللغة",
+    lang_switch: "تغيير اللغة",
     set_contrast: "تباين عالٍ",
     set_font: "نص كبير",
     set_about: "عن المشروع",

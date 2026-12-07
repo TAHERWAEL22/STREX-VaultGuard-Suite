@@ -27,7 +27,10 @@ function applyLang() {
     const v = t(el.dataset.i18n);
     if (typeof v === "string") el.textContent = v;
   });
-  $("#lang-toggle").textContent = lang === "ar" ? "EN" : "ع";
+  const chip = $("#lang-toggle");
+  chip.textContent = lang === "ar" ? "EN" : "ع";
+  // the visible text must be part of the accessible name (axe: label-content-name-mismatch)
+  chip.setAttribute("aria-label", `${chip.textContent} — ${t("lang_switch")}`);
   localStorage.setItem("sv_lang", lang);
   refreshFileNames();
 }
